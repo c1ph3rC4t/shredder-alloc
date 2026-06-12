@@ -13,6 +13,20 @@ init_shredder_alloc!();
 ```
 thats it, thats all, it's now doing the thing.
 
+Alternatively if you wanna do some other dumb shit you can just grab the allocator struct:
+```rs
+use shredder_alloc::ShredderAlloc;
+```
+or you can use only the shredder function itself if you wanna do some shenanigans with that:
+```rs
+use shredder_alloc::shred;
+
+unsafe {
+    shred(ptr, len);
+}
+```
+like so, and you will shred from wherever ptr is to ptr + len.
+
 ## License
 
 [MPL-2.0](LICENSE)

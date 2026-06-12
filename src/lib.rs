@@ -4,54 +4,56 @@
 //
 // Copyright (c) 2026 c1ph3rC4t
 
+/// Shreds stuff.
+///
+/// # Safety
+/// Just trust me bro.
+#[inline]
+pub unsafe fn shred(ptr: *mut u8, len: usize) {
+    unsafe {
+        std::ptr::write_bytes(ptr, 0, len);
+        core::arch::asm!("/* {0} */", in(reg) ptr, options(nostack, preserves_flags));
+    }
+}
+
+pub struct Shredder;
+
+unsafe impl std::alloc::GlobalAlloc for Shredder {
+    unsafe fn alloc(&self, layout: std::alloc::Layout) -> *mut u8 {
+        unsafe { std::alloc::System.alloc(layout) }
+    }
+
+    unsafe fn alloc_zeroed(&self, layout: std::alloc::Layout) -> *mut u8 {
+        unsafe { std::alloc::System.alloc_zeroed(layout) }
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: std::alloc::Layout) {
+        unsafe {
+            shred(ptr, layout.size());
+            std::alloc::System.dealloc(ptr, layout);
+        }
+    }
+
+    unsafe fn realloc(&self, ptr: *mut u8, layout: std::alloc::Layout, new_size: usize) -> *mut u8 {
+        unsafe {
+            let new_layout =
+                std::alloc::Layout::from_size_align_unchecked(new_size, layout.align());
+            let new_ptr = std::alloc::System.alloc(new_layout);
+            if new_ptr.is_null() {
+                return new_ptr;
+            }
+            std::ptr::copy_nonoverlapping(ptr, new_ptr, layout.size().min(new_size));
+            shred(ptr, layout.size());
+            std::alloc::System.dealloc(ptr, layout);
+            new_ptr
+        }
+    }
+}
+
 #[macro_export]
 macro_rules! init_shredder_alloc {
     () => {
-        use std::alloc::{GlobalAlloc, Layout, System};
-        use std::ptr;
-
-        #[inline]
-        unsafe fn shred(ptr: *mut u8, len: usize) {
-            unsafe {
-                ptr::write_bytes(ptr, 0, len);
-                core::arch::asm!("/* {0} */", in(reg) ptr, options(nostack, preserves_flags));
-            }
-        }
-
-        struct ShredAlloc;
-
-        unsafe impl GlobalAlloc for ShredAlloc {
-            unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-                unsafe { System.alloc(layout) }
-            }
-
-            unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
-                unsafe { System.alloc_zeroed(layout) }
-            }
-
-            unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-                unsafe {
-                    shred(ptr, layout.size());
-                    System.dealloc(ptr, layout);
-                }
-            }
-
-            unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-                unsafe {
-                    let new_layout = Layout::from_size_align_unchecked(new_size, layout.align());
-                    let new_ptr = System.alloc(new_layout);
-                    if new_ptr.is_null() {
-                        return new_ptr;
-                    }
-                    ptr::copy_nonoverlapping(ptr, new_ptr, layout.size().min(new_size));
-                    shred(ptr, layout.size());
-                    System.dealloc(ptr, layout);
-                    new_ptr
-                }
-            }
-        }
-
         #[global_allocator]
-        static ALLOC: ShredAlloc = ShredAlloc;
+        static ALLOC: $crate::Shredder = $crate::Shredder;
     };
 }
