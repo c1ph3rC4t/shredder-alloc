@@ -16,9 +16,9 @@ pub unsafe fn shred(ptr: *mut u8, len: usize) {
     }
 }
 
-pub struct Shredder;
+pub struct ShredderAlloc;
 
-unsafe impl std::alloc::GlobalAlloc for Shredder {
+unsafe impl std::alloc::GlobalAlloc for ShredderAlloc {
     unsafe fn alloc(&self, layout: std::alloc::Layout) -> *mut u8 {
         unsafe { std::alloc::System.alloc(layout) }
     }
@@ -54,6 +54,6 @@ unsafe impl std::alloc::GlobalAlloc for Shredder {
 macro_rules! init_shredder_alloc {
     () => {
         #[global_allocator]
-        static ALLOC: $crate::Shredder = $crate::Shredder;
+        static ALLOC: $crate::ShredderAlloc = $crate::ShredderAlloc;
     };
 }
